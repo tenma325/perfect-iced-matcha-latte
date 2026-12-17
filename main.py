@@ -1,17 +1,16 @@
-"""アイス抹茶ラテのレシピをグラムで書き切る試みの記録。
+"""グラム表記だけで書き切る、アイス抹茶ラテ一杯の設計図。
 
-家庭で再現できるレシピは、材料のグラム数が
-具体的で、手順の順番に迷いがないことが要る。
-抹茶3gに対して水60gという比率は、薄くも濃くも
-ならない標準的なバランスで、ミルク120gと合わせると
-一杯分としてちょうどよい量になる。水温75度という
-コツは、沸騰したお湯で抹茶が苦くなる失敗を
-避けるためのもので、味を左右する一点として
-明記した。プログラムは500字以内であることと
-グラム表記を含むことを確かめてから書き出す。
-再著者化にあたっては、層がきれいに分かれる理由を
-言葉で残すヘルパーを加え、レシピの意図が
-プログラム側からも読み取れるようにした。
+計量スプーンの「だいたい」では味が毎回ぶれてしまうので、
+このレシピは全ての材料をグラムで固定した。抹茶3グラムに
+水60グラムという比率は、ミルクと氷に負けない濃さを
+保ちながら、青臭さだけが立つ事態を避けるための落とし所だ。
+水温は75度。沸騰水は抹茶の香りを飛ばし、苦味と渋味だけを
+残すことが知られているため、この一点だけは譲らない条件
+としてレシピの最後に置いた。注ぎ方にも理由がある。
+スプーンの背を伝わせるのは、抹茶液の勢いを殺して
+ミルクの上に静かに広げるためで、層はその結果として生まれる。
+プログラムは、文字数の上限、グラム表記の並び、泡立てと
+層作りの記述、水温のコツの有無を検査してから書き出す。
 """
 
 from pathlib import Path
@@ -25,71 +24,71 @@ ENTRY = (
 )
 
 
-def gram_amounts(text: str) -> list[int]:
-    """Return the gram amounts mentioned in the recipe, in order.
+def weigh_ins(text: str) -> list[int]:
+    """Extract every gram figure from the recipe, left to right.
 
-    The bounty requires the recipe to be written in grams,
-    so the helper scans for number-plus-g tokens and returns
-    them as integers, which lets the program confirm that
-    matcha, water, sweetener and milk are all quantified.
+    Scanning character by character, the helper collects a
+    run of digits whenever it is closed by the letter g,
+    which yields the matcha, water, honey and milk amounts
+    in the order a cook would weigh them out on a scale.
     """
-    amounts: list[int] = []
-    token = ""
+    found: list[int] = []
+    pending = ""
     for ch in text:
         if ch.isdigit():
-            token += ch
-        elif ch == "g" and token:
-            amounts.append(int(token))
-            token = ""
+            pending += ch
+        elif ch == "g" and pending:
+            found.append(int(pending))
+            pending = ""
         else:
-            token = ""
-    return amounts
+            pending = ""
+    return found
 
 
-def recipe_signature(text: str = ENTRY) -> str:
-    """Return a short signature built from the recipe's amounts.
+def label_for(text: str = ENTRY) -> str:
+    """Build a compact label from the amounts and the length.
 
-    The signature joins the gram amounts with the total
-    character length, so a draft that changes any quantity
-    or the wording produces a new label.
+    Joining the four weigh-ins with dashes and appending
+    the character count means any quiet edit to a quantity
+    or a word shows up as a different label in the output.
     """
-    joined = "-".join(str(n) for n in gram_amounts(text))
-    return f"matcha-{joined}-{len(text)}c"
+    parts = "-".join(str(n) for n in weigh_ins(text))
+    return f"latte[{parts}]len{len(text)}"
 
 
-def ratio_note() -> str:
-    """Return a short note on the matcha-to-water ratio.
+def strength_comment() -> str:
+    """State the one-to-twenty logic behind the base mixture.
 
-    Three grams of matcha whisked into sixty grams of water
-    is a one-to-twenty ratio: strong enough to stay vivid
-    once it is poured over milk and ice, yet smooth enough
-    not to taste grassy or harsh.
+    Sixty grams of water against three grams of matcha is
+    deliberately strong for a drink that will be diluted:
+    ice melts, milk softens, and the green layer still has
+    to taste like matcha when it reaches the straw.
     """
-    return "A 1:20 matcha-to-water ratio keeps the layer vivid over milk."
+    return "Base ratio 1:20, mixed strong on purpose for ice and milk."
 
 
-def layering_note() -> str:
-    """Explain why the spoon pour keeps the two layers apart.
+def spoon_comment() -> str:
+    """Explain the spoon pour in one practical sentence.
 
-    Milk is denser than the whisked matcha, and pouring over
-    the back of a spoon slows the stream so the matcha floats
-    instead of plunging through; the note keeps that small
-    piece of kitchen physics next to the recipe itself.
+    A free-falling stream punches through the milk and the
+    two liquids marry into one pale green; a slowed stream
+    spreads sideways instead, and that sideways spread is
+    precisely what a visible layer is made of.
     """
-    return "Pour over a spoon: the slow stream lets the matcha float on the milk."
+    return "Slow the pour over a spoon and the matcha spreads sideways instead of sinking."
 
 
 def main() -> None:
-    # Verify the cap, the gram quantities and the key steps.
     assert len(ENTRY) <= 500, len(ENTRY)
-    assert gram_amounts(ENTRY) == [3, 60, 8, 120], gram_amounts(ENTRY)
+    assert weigh_ins(ENTRY) == [3, 60, 8, 120], weigh_ins(ENTRY)
     assert "Whisk" in ENTRY and "layers" in ENTRY and "75C" in ENTRY
-    output = Path("/output/entry.txt")
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(ENTRY + "\n", encoding="utf-8")
-    print(f"wrote {output} ({len(ENTRY)} chars, {recipe_signature()})")
-    print(ratio_note())
-    print(layering_note())
+    target = Path("/output/entry.txt")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(ENTRY + "\n", encoding="utf-8")
+    print(label_for())
+    print(strength_comment())
+    print(spoon_comment())
+    print(f"entry written: {len(ENTRY)} characters")
 
 
 if __name__ == "__main__":
